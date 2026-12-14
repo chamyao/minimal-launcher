@@ -40,7 +40,7 @@ struct SearchView: View {
 
                 HStack {
                     Spacer()
-                    Button("edit") { editing = true }
+                    Button("edit") { focused = false; editing = true }
                         .font(.footnote)
                         .foregroundColor(.gray)
                 }
@@ -62,7 +62,7 @@ struct SearchView: View {
             // Launch arguments used only by the CI screenshot job.
             let d = UserDefaults.standard
             if let q = d.string(forKey: "ScreenshotQuery") { model.query = q }
-            if d.bool(forKey: "ScreenshotEdit") { editing = true }
+            if d.bool(forKey: "ScreenshotEdit") { editing = true; return }
             focusSoon()
         }
         .sheet(isPresented: $editing, onDismiss: focusSoon) {
@@ -73,7 +73,7 @@ struct SearchView: View {
     private func focusSoon() {
         Task {
             try? await Task.sleep(for: .milliseconds(150))
-            focused = true
+            if !editing { focused = true }
         }
     }
 }
