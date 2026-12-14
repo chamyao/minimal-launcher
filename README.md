@@ -2,7 +2,7 @@
 
 Olauncher-style launcher for iPhone (iOS 17+).
 
-- **Search screen:** the keyboard is up as soon as it opens. Type a few letters
+- **Home:** clock, date and your first 8 apps. Long-press to edit. **Swipe up** for the drawer: all apps with the search box focused. Search matches anywhere in the name ("tt" finds Settings)
   and once exactly one app matches, it opens. Return opens the top match.
 - **Widget:** medium (4 names) or large (8 names), text-only on black. Tapping
   a name goes through the launcher for a split second, then opens the app.

@@ -18,21 +18,17 @@ struct LauncherApp: App {
 final class LauncherModel: ObservableObject {
     @Published var apps: [LaunchApp] = AppList.load()
     @Published var query = ""
+    /// Bumped on every launch so the UI can return to the home screen.
+    @Published var launchCount = 0
 
-    /// Olauncher-style matching: names with a word starting with the query,
-    /// falling back to names containing it.
+    /// Olauncher-style matching: case-insensitive substring, so "tt" finds Settings.
     var matches: [LaunchApp] {
         let sorted = apps.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return sorted }
-        let wordStart = sorted.filter {
-            $0.name.lowercased().split(separator: " ").contains { $0.hasPrefix(q) }
-        }
-        return wordStart.isEmpty
-            ? sorted.filter { $0.name.lowercased().contains(q) }
-            : wordStart
+        return sorted.filter { $0.name.localizedCaseInsensitiveContains(q) }
     }
 
     /// Auto-launch once exactly one app matches.
@@ -44,6 +40,7 @@ final class LauncherModel: ObservableObject {
 
     func open(_ app: LaunchApp) {
         query = ""
+        launchCount += 1
         guard let url = URL(string: app.url) else { return }
         UIApplication.shared.open(url)
     }

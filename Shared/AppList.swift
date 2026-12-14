@@ -26,6 +26,7 @@ enum AppList {
         LaunchApp(name: "Notes", url: "mobilenotes://"),
         LaunchApp(name: "Music", url: "music://"),
         LaunchApp(name: "Spotify", url: "spotify://"),
+        LaunchApp(name: "Settings", url: "App-prefs:"),
     ]
 
     static func load() -> [LaunchApp] {

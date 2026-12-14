@@ -54,9 +54,10 @@ jobs:
             sleep 6
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
           }
-          shot 1-search
-          shot 2-typing-m -ScreenshotQuery m
-          shot 3-edit -ScreenshotEdit YES
+          shot 1-home
+          shot 2-drawer -ScreenshotDrawer YES
+          shot 3-search-ma -ScreenshotDrawer YES -ScreenshotQuery ma
+          shot 4-edit -ScreenshotEdit YES
 
       - uses: actions/upload-artifact@v4
         with:
