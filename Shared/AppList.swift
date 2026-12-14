@@ -1,0 +1,56 @@
+import Foundation
+import WidgetKit
+
+/// One entry in the launcher: a display name and the URL that opens it.
+struct LaunchApp: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var url: String
+}
+
+/// The app list, stored in the shared App Group so the widget can read it too.
+enum AppList {
+    static let groupID = "group.com.chamyao.launcher"
+    private static let key = "apps"
+
+    private static var defaults: UserDefaults {
+        UserDefaults(suiteName: groupID) ?? .standard
+    }
+
+    /// Apps with known URL schemes. Edit freely in the app.
+    static let starter: [LaunchApp] = [
+        LaunchApp(name: "Messages", url: "sms:"),
+        LaunchApp(name: "Mail", url: "message://"),
+        LaunchApp(name: "Maps", url: "maps://"),
+        LaunchApp(name: "Calendar", url: "calshow://"),
+        LaunchApp(name: "Notes", url: "mobilenotes://"),
+        LaunchApp(name: "Music", url: "music://"),
+        LaunchApp(name: "Spotify", url: "spotify://"),
+    ]
+
+    static func load() -> [LaunchApp] {
+        guard let data = defaults.data(forKey: key),
+              let apps = try? JSONDecoder().decode([LaunchApp].self, from: data)
+        else { return starter }
+        return apps
+    }
+
+    static func save(_ apps: [LaunchApp]) {
+        if let data = try? JSONEncoder().encode(apps) {
+            defaults.set(data, forKey: key)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// For apps without a URL scheme: runs a Shortcut named e.g. "Open Camera".
+    static func shortcutURL(for name: String) -> String {
+        let shortcut = "Open \(name)"
+        let encoded = shortcut.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? shortcut
+        return "shortcuts://run-shortcut?name=\(encoded)"
+    }
+
+    /// The URL a widget tap sends to the launcher app.
+    static func widgetURL(for app: LaunchApp) -> URL {
+        URL(string: "minimallauncher://open?id=\(app.id.uuidString)")!
+    }
+}
