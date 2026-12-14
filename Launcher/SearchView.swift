@@ -52,12 +52,19 @@ struct SearchView: View {
         .onChange(of: model.query) { model.queryChanged() }
         .onChange(of: phase) {
             // Fresh, focused search box every time the launcher comes back.
-            if phase == .active && !editing {
+            if phase == .active && !editing
+                && UserDefaults.standard.string(forKey: "ScreenshotQuery") == nil {
                 model.query = ""
                 focusSoon()
             }
         }
-        .onAppear { focusSoon() }
+        .onAppear {
+            // Launch arguments used only by the CI screenshot job.
+            let d = UserDefaults.standard
+            if let q = d.string(forKey: "ScreenshotQuery") { model.query = q }
+            if d.bool(forKey: "ScreenshotEdit") { editing = true }
+            focusSoon()
+        }
         .sheet(isPresented: $editing, onDismiss: focusSoon) {
             EditView().environmentObject(model)
         }

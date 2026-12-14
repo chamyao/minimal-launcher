@@ -1,0 +1,64 @@
+name: Simulator screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild build \
+            -project MinimalLauncher.xcodeproj \
+            -scheme Launcher \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Boot an iPhone, run the app, take screenshots
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          ios=sorted([k for k in d if "iOS" in k], key=lambda k:[int(x) for x in k.split("iOS-")[1].split("-")])
+          devs=[x for x in d[ios[-1]] if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]] or [x for x in d[ios[-1]] if x["name"].startswith("iPhone")]
+          print(devs[0]["udid"])')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Launcher.app
+          mkdir -p shots
+
+          shot() {  # name, launch args...
+            name=$1; shift
+            xcrun simctl terminate "$UDID" com.chamyao.launcher || true
+            xcrun simctl launch "$UDID" com.chamyao.launcher "$@"
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+          }
+          shot 1-search
+          shot 2-typing-m -ScreenshotQuery m
+          shot 3-edit -ScreenshotEdit YES
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
