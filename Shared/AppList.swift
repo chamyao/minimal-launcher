@@ -43,6 +43,35 @@ enum AppList {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// Apps whose link isn't simply "<name>://".
+    private static let knownLinks: [String: String] = [
+        "settings": "App-prefs:",
+        "messages": "sms:",
+        "mail": "message://",
+        "calendar": "calshow://",
+        "notes": "mobilenotes://",
+        "photos": "photos-redirect://",
+        "app store": "itms-apps://",
+        "facetime": "facetime://",
+        "reminders": "x-apple-reminderkit://",
+        "books": "ibooks://",
+        "wallet": "shoebox://",
+        "gmail": "googlegmail://",
+        "google maps": "comgooglemaps://",
+        "chrome": "googlechrome://",
+        "google": "googleapp://",
+        "x": "twitter://",
+    ]
+
+    /// Best guess at an app's link: a known exception, else "<name>://"
+    /// (lowercased, letters and digits only), e.g. "WhatsApp" -> "whatsapp://".
+    static func guessURL(for name: String) -> String {
+        let key = name.lowercased().trimmingCharacters(in: .whitespaces)
+        if let known = knownLinks[key] { return known }
+        let scheme = key.filter { $0.isLetter || $0.isNumber }
+        return "\(scheme)://"
+    }
+
     /// For apps without a URL scheme: runs a Shortcut named e.g. "Open Camera".
     static func shortcutURL(for name: String) -> String {
         let shortcut = "Open \(name)"

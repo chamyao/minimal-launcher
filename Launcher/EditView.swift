@@ -40,7 +40,7 @@ struct EditView: View {
                 } header: {
                     Text("Add app")
                 } footer: {
-                    Text("No link? Leave it blank and make a Shortcut named “Open \(newName.isEmpty ? "Name" : newName)” containing one Open App action. The launcher runs that Shortcut instead.")
+                    Text("Leave the link blank to use \(newName.isEmpty ? "name://" : AppList.guessURL(for: newName)), which works for most apps. If an app doesn't open, make a Shortcut named “Open \(newName.isEmpty ? "Name" : newName)” with one Open App action and the launcher uses that instead.")
                 }
             }
             .navigationTitle("Apps")
@@ -59,7 +59,7 @@ struct EditView: View {
         let url = newURL.trimmingCharacters(in: .whitespaces)
         model.apps.append(LaunchApp(
             name: name,
-            url: url.isEmpty ? AppList.shortcutURL(for: name) : url
+            url: url.isEmpty ? AppList.guessURL(for: name) : url
         ))
         newName = ""
         newURL = ""

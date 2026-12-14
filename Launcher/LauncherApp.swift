@@ -41,8 +41,16 @@ final class LauncherModel: ObservableObject {
     func open(_ app: LaunchApp) {
         query = ""
         launchCount += 1
-        guard let url = URL(string: app.url) else { return }
-        UIApplication.shared.open(url)
+        // Try the app's link; if nothing opens it, fall back to a
+        // Shortcut named "Open <name>".
+        let fallback = URL(string: AppList.shortcutURL(for: app.name))
+        guard let url = URL(string: app.url) else {
+            if let fallback { UIApplication.shared.open(fallback) }
+            return
+        }
+        UIApplication.shared.open(url) { ok in
+            if !ok, let fallback { UIApplication.shared.open(fallback) }
+        }
     }
 
     /// Handles widget taps: minimallauncher://open?id=<uuid>
