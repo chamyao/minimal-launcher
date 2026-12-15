@@ -20,19 +20,73 @@ struct TsumegoApp: App {
 
 // MARK: - Data
 
+struct Line: Decodable {
+    let c: Int          // 1 correct, 2 also correct, 3 refuted
+    let m: [String]     // moves, Black first, alternating
+}
+
 struct Problem: Decodable {
     let id: String      // "<book>-<number>"
     let b: [String]     // black stones, SGF points
     let w: [String]     // white stones
     let f: [Int]        // frame: first/last column, first/last row
-    let ok: [String]    // Black's correct first moves
+    let lines: [Line]   // every listed variation
     let lv: String
+    var correctLines: [Int] { lines.indices.filter { lines[$0].c <= 2 } }
 }
 
-/// SGF point ("pd") to (column, row).
-func point(_ s: String) -> (c: Int, r: Int) {
+struct Point: Hashable {
+    let c: Int, r: Int
+    var sgf: String { String(UnicodeScalar(UInt8(97 + c))) + String(UnicodeScalar(UInt8(97 + r))) }
+}
+
+/// SGF point ("pd") to a board point.
+func point(_ s: String) -> Point {
     let u = Array(s.unicodeScalars)
-    return (Int(u[0].value) - 97, Int(u[1].value) - 97)
+    return Point(c: Int(u[0].value) - 97, r: Int(u[1].value) - 97)
+}
+
+/// The stones on the board, with captures. 0 empty, 1 black, 2 white.
+struct Position {
+    private var g = [Int](repeating: 0, count: 361)
+
+    init(_ p: Problem) {
+        for s in p.b { self[point(s)] = 1 }
+        for s in p.w { self[point(s)] = 2 }
+    }
+
+    subscript(_ p: Point) -> Int {
+        get { g[p.r * 19 + p.c] }
+        set { g[p.r * 19 + p.c] = newValue }
+    }
+
+    static func neighbours(_ p: Point) -> [Point] {
+        [(1, 0), (-1, 0), (0, 1), (0, -1)].compactMap { (d: (Int, Int)) -> Point? in
+            let c = p.c + d.0, r = p.r + d.1
+            return (0..<19).contains(c) && (0..<19).contains(r) ? Point(c: c, r: r) : nil
+        }
+    }
+
+    private func group(_ start: Point) -> (stones: [Point], liberties: Int) {
+        let color = self[start]
+        var seen: Set<Point> = [start], stack = [start], libs = Set<Point>()
+        while let p = stack.popLast() {
+            for n in Self.neighbours(p) {
+                if self[n] == 0 { libs.insert(n) }
+                else if self[n] == color, !seen.contains(n) { seen.insert(n); stack.append(n) }
+            }
+        }
+        return (Array(seen), libs.count)
+    }
+
+    /// Places a stone and removes the opponent's groups left without liberties.
+    mutating func play(_ p: Point, _ color: Int) {
+        self[p] = color
+        for n in Self.neighbours(p) where self[n] == 3 - color {
+            let grp = group(n)
+            if grp.liberties == 0 { for s in grp.stones { self[s] = 0 } }
+        }
+    }
 }
 
 final class Store: ObservableObject {
@@ -40,6 +94,8 @@ final class Store: ObservableObject {
     @Published var viewIndex: Int { didSet { save() } }
     @Published var submitIndex: Int { didSet { save() } }
     @Published var solved: Set<String> { didSet { save() } }
+    /// Correct variations finished, as "<id>#<line index>".
+    @Published var done: Set<String> { didSet { save() } }
 
     init() {
         if let url = Bundle.main.url(forResource: "maeda", withExtension: "json"),
@@ -54,13 +110,18 @@ final class Store: ObservableObject {
         viewIndex = min(max(0, d.integer(forKey: "viewIndex")), last)
         submitIndex = min(max(0, d.integer(forKey: "submitIndex")), last)
         solved = Set(d.stringArray(forKey: "solved") ?? [])
+        done = Set(d.stringArray(forKey: "done") ?? [])
     }
+
+    func isDone(_ p: Problem, _ line: Int) -> Bool { done.contains("\(p.id)#\(line)") }
+    func markDone(_ p: Problem, _ line: Int) { done.insert("\(p.id)#\(line)") }
 
     private func save() {
         let d = UserDefaults.standard
         d.set(viewIndex, forKey: "viewIndex")
         d.set(submitIndex, forKey: "submitIndex")
         d.set(Array(solved), forKey: "solved")
+        d.set(Array(done), forKey: "done")
     }
 }
 
@@ -179,17 +240,11 @@ struct ViewProblemsView: View {
 
 struct SubmitView: View {
     @EnvironmentObject var store: Store
-    @State private var pending: (c: Int, r: Int)?
-    @State private var result: Bool?          // nil until submitted
-    @State private var showAnswer = false
     @State private var picking = false
 
-    private var problem: Problem? {
-        store.problems.indices.contains(store.submitIndex) ? store.problems[store.submitIndex] : nil
-    }
-
     var body: some View {
-        VStack(spacing: 22) {
+        let n = store.problems.count
+        VStack(spacing: 12) {
             Button { picking = true } label: {
                 HStack(spacing: 6) {
                     Text("change problem")
@@ -201,34 +256,72 @@ struct SubmitView: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.cardEdge, lineWidth: 1.5))
             }
+            .padding(.horizontal, 22)
 
-            if let p = problem {
-                BoardView(problem: p,
-                          pending: result == nil ? pending : nil,
-                          placed: result == nil ? nil : pending,
-                          marks: showAnswer ? p.ok.map(point) : [],
-                          onTap: result == nil ? { pending = $0 } : nil)
+            // Swipe between problems, as in the viewer; each page keeps its own attempt.
+            TabView(selection: $store.submitIndex) {
+                ForEach(0..<n, id: \.self) { i in
+                    SubmitPage(problem: store.problems[i])
+                        .padding(.horizontal, 22)
+                        .tag(i)
+                }
             }
-
-            controls
-            Spacer(minLength: 0)
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
-        .padding(.horizontal, 22)
         .padding(.top, 12)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Submit")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: store.submitIndex) { reset() }
         .sheet(isPresented: $picking) {
             ProblemPicker(selection: $store.submitIndex, solved: store.solved,
                           ids: store.problems.map(\.id))
                 .presentationDetents([.medium, .large])
         }
     }
+}
+
+/// One problem in Submit: Black's moves are submitted one at a time and
+/// checked against every listed variation; White answers from the book.
+struct SubmitPage: View {
+    @EnvironmentObject var store: Store
+    let problem: Problem
+
+    enum Status { case playing, correct, wrong, answer }
+    @State private var pos: Position
+    @State private var played: [String] = []
+    @State private var pending: Point?
+    @State private var last: Point?
+    @State private var numbers: [Point: Int] = [:]
+    @State private var status = Status.playing
+    @State private var busy = false
+    @State private var token = 0   // cancels White replies / answer replays from an older attempt
+
+    init(problem: Problem) {
+        self.problem = problem
+        _pos = State(initialValue: Position(problem))
+    }
+
+    var body: some View {
+        VStack(spacing: 22) {
+            BoardView(problem: problem, position: pos, pending: pending, last: last, numbers: numbers,
+                      onTap: status == .playing && !busy ? select : nil)
+            controls
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 10)
+    }
+
+    private func select(_ p: Point) {
+        if pos[p] == 0 { pending = p }
+    }
+
+    private var untried: Bool {
+        problem.correctLines.contains { !store.isDone(problem, $0) }
+    }
 
     @ViewBuilder private var controls: some View {
-        switch result {
-        case nil:
+        switch status {
+        case .playing:
             Button(action: submit) {
                 Text("Submit answer")
                     .font(.system(size: 17, weight: .semibold))
@@ -236,25 +329,31 @@ struct SubmitView: View {
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .background(Theme.ink, in: RoundedRectangle(cornerRadius: 14))
             }
-            .disabled(pending == nil)
-            .opacity(pending == nil ? 0.35 : 1)
-        case true?:
-            Text("Correct")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(Theme.good)
-            outlineButton("Next problem", action: next)
-        case false?:
-            Text("Wrong")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(Theme.bad)
+            .disabled(pending == nil || busy)
+            .opacity(pending == nil || busy ? 0.35 : 1)
+        case .correct:
+            Text("Correct").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.good)
             HStack(spacing: 12) {
-                outlineButton("Try again", action: reset)
-                outlineButton("Show answer") { showAnswer = true }
+                if untried { outline("Another variation", action: reset) }
+                outline("Next problem", action: next)
             }
+        case .wrong:
+            Text("Wrong").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.bad)
+            HStack(spacing: 12) {
+                outline("Try again", action: reset)
+                outline("Show answer", action: showAnswer)
+            }
+        case .answer:
+            HStack(spacing: 12) {
+                outline("Try again", action: reset)
+                outline("Next problem", action: next)
+            }
+            .opacity(busy ? 0.35 : 1)
+            .disabled(busy)
         }
     }
 
-    private func outlineButton(_ title: String, action: @escaping () -> Void) -> some View {
+    private func outline(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 17, weight: .semibold))
@@ -264,21 +363,91 @@ struct SubmitView: View {
         }
     }
 
-    private func submit() {
-        guard let p = problem, let m = pending else { return }
-        let right = p.ok.contains { let o = point($0); return o.c == m.c && o.r == m.r }
-        result = right
-        if right { store.solved.insert(p.id) }
+    private func linesStarting(with seq: [String]) -> [Int] {
+        problem.lines.indices.filter { problem.lines[$0].m.starts(with: seq) }
     }
 
-    private func next() {
-        if store.submitIndex < store.problems.count - 1 { store.submitIndex += 1 } else { reset() }
+    private func submit() {
+        guard let m = pending, status == .playing, !busy else { return }
+        pending = nil
+        played.append(m.sgf)
+        pos.play(m, 1)
+        last = m
+        let matching = linesStarting(with: played)
+        if matching.isEmpty { status = .wrong; return }   // not in any listed variation
+        if settle() { return }
+
+        // White answers: from the correct variations if Black is on one (trying
+        // the ones not yet finished first), otherwise with the book's refutation.
+        let n = played.count
+        let cont = matching.filter { problem.lines[$0].m.count > n }
+        let good = cont.filter { problem.lines[$0].c <= 2 }
+        let pool = good.isEmpty ? cont : good
+        let fresh = pool.filter { !store.isDone(problem, $0) }
+        guard let pick = (fresh.isEmpty ? pool : fresh).randomElement() else { status = .wrong; return }
+        let reply = problem.lines[pick].m[n]
+        busy = true
+        let t = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard t == token else { return }
+            pos.play(point(reply), 2)
+            last = point(reply)
+            played.append(reply)
+            busy = false
+            _ = settle()
+        }
+    }
+
+    /// Ends the attempt if the moves so far complete a variation. True if ended.
+    private func settle() -> Bool {
+        let exact = problem.lines.indices.filter { problem.lines[$0].m == played }
+        let continuing = problem.lines.contains { $0.m.count > played.count && $0.m.starts(with: played) }
+        let wins = exact.filter { problem.lines[$0].c <= 2 }
+        if !wins.isEmpty {
+            // This line, and any longer correct line that only extends it, are covered.
+            for i in problem.correctLines where problem.lines[i].m.starts(with: played) { store.markDone(problem, i) }
+            store.solved.insert(problem.id)
+            status = .correct
+            return true
+        }
+        if !continuing { status = .wrong; return true }   // a refuted line ran out
+        return false
     }
 
     private func reset() {
+        token += 1
+        pos = Position(problem)
+        played = []
         pending = nil
-        result = nil
-        showAnswer = false
+        last = nil
+        numbers = [:]
+        busy = false
+        status = .playing
+    }
+
+    /// Plays out a correct variation from the start, numbering the moves.
+    private func showAnswer() {
+        let correct = problem.correctLines
+        guard let line = correct.first(where: { !store.isDone(problem, $0) }) ?? correct.first else { return }
+        let moves = problem.lines[line].m
+        reset()
+        status = .answer
+        busy = true
+        let t = token
+        for (k, s) in moves.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55 * Double(k + 1)) {
+                guard t == token else { return }
+                let p = point(s)
+                pos.play(p, k % 2 == 0 ? 1 : 2)
+                numbers[p] = k + 1
+                if k == moves.count - 1 { busy = false }
+            }
+        }
+    }
+
+    private func next() {
+        guard store.submitIndex < store.problems.count - 1 else { reset(); return }
+        withAnimation { store.submitIndex += 1 }
     }
 }
 
@@ -300,7 +469,7 @@ struct ProblemPicker: View {
                             Text("\(i + 1)")
                                 .font(.system(size: 17, weight: .medium))
                                 .monospacedDigit()
-                                .foregroundStyle(i == selection ? .black : (solved.contains(ids[i]) ? Theme.good : Theme.ink))
+                                .foregroundStyle(i == selection ? Color.black : (solved.contains(ids[i]) ? Theme.good : Theme.ink))
                                 .frame(maxWidth: .infinity, minHeight: 48)
                                 .background(i == selection ? Theme.accent : Theme.card,
                                             in: RoundedRectangle(cornerRadius: 10))
@@ -320,10 +489,11 @@ struct ProblemPicker: View {
 
 struct BoardView: View {
     let problem: Problem
-    var pending: (c: Int, r: Int)? = nil
-    var placed: (c: Int, r: Int)? = nil
-    var marks: [(c: Int, r: Int)] = []
-    var onTap: (((c: Int, r: Int)) -> Void)? = nil
+    var position: Position? = nil
+    var pending: Point? = nil
+    var last: Point? = nil
+    var numbers: [Point: Int] = [:]
+    var onTap: ((Point) -> Void)? = nil
 
     private let cell: CGFloat = 44, pad: CGFloat = 38, E = 18
     private var c0: Int { problem.f[0] }
@@ -343,10 +513,11 @@ struct BoardView: View {
     private static let cols = Array("ABCDEFGHJKLMNOPQRST")
 
     var body: some View {
+        let grid = position ?? Position(problem)
         GeometryReader { geo in
             Canvas { ctx, size in
                 ctx.scaleBy(x: size.width / W, y: size.width / W)
-                draw(&ctx)
+                draw(&ctx, grid)
             }
             .contentShape(Rectangle())
             .onTapGesture { loc in
@@ -354,18 +525,14 @@ struct BoardView: View {
                 let s = geo.size.width / W
                 let c = Int(((loc.x / s - pad) / cell).rounded()) + c0
                 let r = Int(((loc.y / s - pad) / cell).rounded()) + r0
-                guard (c0...c1).contains(c), (r0...r1).contains(r), !occupied(c, r) else { return }
-                onTap((c, r))
+                guard (c0...c1).contains(c), (r0...r1).contains(r) else { return }
+                onTap(Point(c: c, r: r))
             }
         }
         .aspectRatio(W / H, contentMode: .fit)
     }
 
-    private func occupied(_ c: Int, _ r: Int) -> Bool {
-        (problem.b + problem.w).contains { let p = point($0); return p.c == c && p.r == r }
-    }
-
-    private func draw(_ ctx: inout GraphicsContext) {
+    private func draw(_ ctx: inout GraphicsContext, _ grid: Position) {
         let woodFill = GraphicsContext.Shading.linearGradient(
             Self.wood, startPoint: .zero, endPoint: CGPoint(x: W, y: H))
         ctx.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: W, height: H), cornerRadius: 10), with: woodFill)
@@ -402,30 +569,35 @@ struct BoardView: View {
 
         // Coordinates in the margin, clear of edge stones.
         let labelY = r0 == 0 ? py(r0) - 31 : py(r1) + 30
-        for c in c0...c1 { text(&ctx, String(Self.cols[c]), CGPoint(x: px(c), y: labelY)) }
+        for c in c0...c1 { text(&ctx, String(Self.cols[c]), CGPoint(x: px(c), y: labelY), 12.5, Self.label) }
         let labelX = c1 == E ? px(c1) + 29 : px(c0) - 29
-        for r in r0...r1 { text(&ctx, "\(E + 1 - r)", CGPoint(x: labelX, y: py(r))) }
+        for r in r0...r1 { text(&ctx, "\(E + 1 - r)", CGPoint(x: labelX, y: py(r)), 12.5, Self.label) }
 
-        for s in problem.w { stone(&ctx, point(s), black: false) }
-        for s in problem.b { stone(&ctx, point(s), black: true) }
+        for r in r0...r1 {
+            for c in c0...c1 {
+                let p = Point(c: c, r: r), v = grid[p]
+                guard v != 0 else { continue }
+                stone(&ctx, p, black: v == 1)
+                if let n = numbers[p] {
+                    text(&ctx, "\(n)", CGPoint(x: px(c), y: py(r)), 17, v == 1 ? .white : .black)
+                } else if p == last {
+                    ring(&ctx, p, color: v == 1 ? hex(0xe8e2d0) : hex(0x333333))
+                }
+            }
+        }
 
         if let m = pending {
             var ghost = ctx
             ghost.opacity = 0.45
             stone(&ghost, m, black: true, outline: false)
         }
-        if let m = placed {
-            stone(&ctx, m, black: true)
-            ring(&ctx, m, color: hex(0xe8e2d0))
-        }
-        for m in marks { ring(&ctx, m, color: Theme.good, width: 3, size: 0.3) }
     }
 
-    private func text(_ ctx: inout GraphicsContext, _ s: String, _ at: CGPoint) {
-        ctx.draw(Text(s).font(.system(size: 12.5, weight: .semibold)).foregroundColor(Self.label), at: at, anchor: .center)
+    private func text(_ ctx: inout GraphicsContext, _ s: String, _ at: CGPoint, _ size: CGFloat, _ color: Color) {
+        ctx.draw(Text(s).font(.system(size: size, weight: .semibold)).foregroundColor(color), at: at, anchor: .center)
     }
 
-    private func stone(_ ctx: inout GraphicsContext, _ p: (c: Int, r: Int), black: Bool, outline: Bool = true) {
+    private func stone(_ ctx: inout GraphicsContext, _ p: Point, black: Bool, outline: Bool = true) {
         let x = px(p.c), y = py(p.r), rad = cell * 0.47
         let rect = CGRect(x: x - rad, y: y - rad, width: rad * 2, height: rad * 2)
         let colors = black ? [hex(0x5a5a5a), hex(0x111111)] : [hex(0xffffff), hex(0xcfcfc7)]
@@ -437,10 +609,10 @@ struct BoardView: View {
         if outline { ctx.stroke(Path(ellipseIn: rect), with: .color(.black.opacity(0.35)), lineWidth: 0.8) }
     }
 
-    private func ring(_ ctx: inout GraphicsContext, _ p: (c: Int, r: Int), color: Color, width: CGFloat = 2, size: CGFloat = 0.2) {
-        let r = cell * size
+    private func ring(_ ctx: inout GraphicsContext, _ p: Point, color: Color) {
+        let r = cell * 0.2
         ctx.stroke(Path(ellipseIn: CGRect(x: px(p.c) - r, y: py(p.r) - r, width: r * 2, height: r * 2)),
-                   with: .color(color), lineWidth: width)
+                   with: .color(color), lineWidth: 2)
     }
 }
 
