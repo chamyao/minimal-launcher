@@ -64,9 +64,24 @@ struct LauncherWidget: Widget {
     }
 }
 
+/// An empty black widget. iOS deletes empty home screen pages, so put one of
+/// these on each spare page (with a black wallpaper it's invisible) to push
+/// the App Library further away.
+struct BlankWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "BlankWidget", provider: ListProvider()) { _ in
+            Color.clear.containerBackground(.black, for: .widget)
+        }
+        .configurationDisplayName("Blank")
+        .description("Keeps an empty page alive. Invisible on a black wallpaper.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
 @main
 struct LauncherWidgetBundle: WidgetBundle {
     var body: some Widget {
         LauncherWidget()
+        BlankWidget()
     }
 }
