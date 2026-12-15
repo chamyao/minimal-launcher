@@ -7,10 +7,20 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+# A newer push cancels an older build, so a stale build can't overwrite the latest one.
+concurrency:
+  group: build
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: macos-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +64,7 @@ jobs:
           import json, os, datetime
           n = os.environ["GITHUB_RUN_NUMBER"]
           repo = os.environ["GITHUB_REPOSITORY"]
+          owner, name = repo.split("/")
           src = {
             "name": "Minimal Launcher",
             "identifier": "com.chamyao.launcher.source",
@@ -68,7 +79,8 @@ jobs:
                 "buildVersion": n,
                 "date": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "localizedDescription": os.environ.get("COMMIT_MSG", "")[:300],
-                "downloadURL": f"https://github.com/{repo}/releases/download/latest/Launcher.ipa",
+                # Served from GitHub Pages: a plain direct link, no redirect.
+                "downloadURL": f"https://{owner}.github.io/{name}/Launcher.ipa",
                 "size": os.path.getsize("Launcher.ipa"),
                 "minOSVersion": "17.0"
               }]
@@ -78,6 +90,19 @@ jobs:
           PY
         env:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+
+      - name: Stage GitHub Pages site
+        run: |
+          mkdir site
+          cp Launcher.ipa source.json site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@v4
 
       - uses: actions/upload-artifact@v4
         with:
