@@ -62,7 +62,7 @@ jobs:
               "bundleIdentifier": "com.chamyao.launcher",
               "developerName": "chamyao",
               "localizedDescription": "Olauncher-style text launcher.",
-              "iconURL": "",
+              "iconURL": "https://raw.githubusercontent.com/chamyao/minimal-launcher/main/Launcher/Assets.xcassets/AppIcon.appiconset/icon.png",
               "versions": [{
                 "version": f"1.0.{n}",
                 "buildVersion": n,
