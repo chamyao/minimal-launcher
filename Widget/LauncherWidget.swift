@@ -6,18 +6,26 @@ struct ListEntry: TimelineEntry {
     let apps: [LaunchApp]
 }
 
+/// Home screen apps first (same order as the launcher), then the rest.
+private func widgetApps() -> [LaunchApp] {
+    let apps = AppList.load()
+    let home = AppList.homeApps(apps, AppList.loadSettings())
+    let ids = Set(home.map(\.id))
+    return home + apps.filter { !$0.hidden && !ids.contains($0.id) }
+}
+
 struct ListProvider: TimelineProvider {
     func placeholder(in context: Context) -> ListEntry {
         ListEntry(date: .now, apps: AppList.starter)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ListEntry) -> Void) {
-        completion(ListEntry(date: .now, apps: AppList.load()))
+        completion(ListEntry(date: .now, apps: widgetApps()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ListEntry>) -> Void) {
         // The app calls reloadAllTimelines() whenever the list changes.
-        let entry = ListEntry(date: .now, apps: AppList.load())
+        let entry = ListEntry(date: .now, apps: widgetApps())
         completion(Timeline(entries: [entry], policy: .never))
     }
 }

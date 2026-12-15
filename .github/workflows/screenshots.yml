@@ -57,7 +57,8 @@ jobs:
           shot 1-home
           shot 2-drawer -ScreenshotDrawer YES
           shot 3-search-ma -ScreenshotDrawer YES -ScreenshotQuery ma
-          shot 4-edit -ScreenshotEdit YES
+          shot 4-no-match -ScreenshotDrawer YES -ScreenshotQuery weather
+          shot 5-settings -ScreenshotSettings YES
 
       - uses: actions/upload-artifact@v4
         with:

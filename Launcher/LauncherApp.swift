@@ -7,23 +7,41 @@ struct LauncherApp: App {
 
     var body: some Scene {
         WindowGroup {
-            SearchView()
+            RootView()
                 .environmentObject(model)
                 .onOpenURL { model.handle($0) }
         }
     }
 }
 
+/// What a tap in the drawer does when we're choosing an app for something.
+enum PickTarget: Equatable {
+    case homeSlot(Int)
+    case swipeLeft, swipeRight, clock, date
+}
+
 @MainActor
 final class LauncherModel: ObservableObject {
-    @Published var apps: [LaunchApp] = AppList.load()
+    @Published var apps: [LaunchApp] = AppList.load() {
+        didSet { AppList.save(apps) }
+    }
+    @Published var settings: LauncherSettings = AppList.loadSettings() {
+        didSet { if settings != oldValue { AppList.saveSettings(settings) } }
+    }
     @Published var query = ""
     /// Bumped on every launch so the UI can return to the home screen.
     @Published var launchCount = 0
 
-    /// Olauncher-style matching: case-insensitive substring, so "tt" finds Settings.
+    var visibleApps: [LaunchApp] { apps.filter { !$0.hidden } }
+    var hiddenApps: [LaunchApp] { apps.filter { $0.hidden } }
+    var homeApps: [LaunchApp] { AppList.homeApps(apps, settings) }
+
+    /// A leading space turns off auto-launch (Olauncher behaviour).
+    var autoLaunchDisabled: Bool { query.hasPrefix(" ") }
+
+    /// Case-insensitive substring match over visible apps, alphabetical.
     var matches: [LaunchApp] {
-        let sorted = apps.sorted {
+        let sorted = visibleApps.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -31,12 +49,17 @@ final class LauncherModel: ObservableObject {
         return sorted.filter { $0.name.localizedCaseInsensitiveContains(q) }
     }
 
-    /// Auto-launch once exactly one app matches.
-    func queryChanged() {
-        guard !query.isEmpty else { return }
-        let m = matches
-        if m.count == 1 { open(m[0]) }
+    func app(_ id: UUID?) -> LaunchApp? {
+        guard let id else { return nil }
+        return apps.first { $0.id == id }
     }
+
+    /// First app whose name matches, for default gesture/clock targets.
+    func app(named name: String) -> LaunchApp? {
+        apps.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    // MARK: Launching
 
     func open(_ app: LaunchApp) {
         query = ""
@@ -53,6 +76,24 @@ final class LauncherModel: ObservableObject {
         }
     }
 
+    /// Opens a chosen app, or one found by name (e.g. "Clock") if none chosen.
+    func open(_ id: UUID?, orNamed name: String) {
+        if let app = app(id) ?? app(named: name) { open(app); return }
+        open(LaunchApp(name: name, url: AppList.guessURL(for: name)))
+    }
+
+    /// Web search for the query; "!bang" queries go through DuckDuckGo.
+    func searchWeb() {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty,
+              let encoded = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
+        else { return }
+        let base = q.hasPrefix("!") ? "https://duckduckgo.com/?q=" : "https://www.google.com/search?q="
+        query = ""
+        launchCount += 1
+        if let url = URL(string: base + encoded) { UIApplication.shared.open(url) }
+    }
+
     /// Handles widget taps: minimallauncher://open?id=<uuid>
     func handle(_ url: URL) {
         guard url.scheme == "minimallauncher", url.host == "open",
@@ -63,5 +104,35 @@ final class LauncherModel: ObservableObject {
         open(app)
     }
 
-    func save() { AppList.save(apps) }
+    // MARK: Editing
+
+    func rename(_ id: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, let i = apps.firstIndex(where: { $0.id == id }) else { return }
+        apps[i].name = trimmed
+    }
+
+    func setHidden(_ id: UUID, _ hidden: Bool) {
+        guard let i = apps.firstIndex(where: { $0.id == id }) else { return }
+        apps[i].hidden = hidden
+    }
+
+    func remove(_ id: UUID) {
+        apps.removeAll { $0.id == id }
+    }
+
+    func assign(_ app: LaunchApp, to target: PickTarget) {
+        switch target {
+        case .homeSlot(let i):
+            // Freeze the current home layout, then replace the one slot.
+            var ids: [UUID?] = homeApps.map { Optional($0.id) }
+            while ids.count <= i { ids.append(nil) }
+            ids[i] = app.id
+            settings.homeIDs = ids
+        case .swipeLeft: settings.swipeLeftID = app.id
+        case .swipeRight: settings.swipeRightID = app.id
+        case .clock: settings.clockAppID = app.id
+        case .date: settings.dateAppID = app.id
+        }
+    }
 }
