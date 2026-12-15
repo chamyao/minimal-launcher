@@ -33,7 +33,29 @@ final class LauncherModel: ObservableObject {
     @Published var launchCount = 0
 
     init() {
+        // Restore real names first so a home rename can't hide an app from the import.
+        migrateHomeNamesIfNeeded()
         importPhoneAppsIfNeeded()
+    }
+
+    /// Older versions renamed the app itself. For apps we know the real name
+    /// of, keep the custom name for the home screen and restore the original.
+    private func migrateHomeNamesIfNeeded() {
+        guard !settings.homeNamesMigrated else { return }
+        var updated = apps
+        for i in updated.indices where updated[i].homeName == nil {
+            if let original = Self.originalName(forURL: updated[i].url),
+               original != updated[i].name {
+                updated[i].homeName = updated[i].name
+                updated[i].name = original
+            }
+        }
+        var newSettings = settings
+        newSettings.homeNamesMigrated = true
+        apps = updated
+        settings = newSettings
+        AppList.save(updated)
+        AppList.saveSettings(newSettings)
     }
 
     /// Adds the apps from PhoneApps once per list version, skipping any
@@ -76,7 +98,10 @@ final class LauncherModel: ObservableObject {
         }
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return sorted }
-        return sorted.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        return sorted.filter {
+            $0.name.localizedCaseInsensitiveContains(q)
+                || ($0.homeName?.localizedCaseInsensitiveContains(q) ?? false)
+        }
     }
 
     func app(_ id: UUID?) -> LaunchApp? {
@@ -140,6 +165,24 @@ final class LauncherModel: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, let i = apps.firstIndex(where: { $0.id == id }) else { return }
         apps[i].name = trimmed
+    }
+
+    /// The real app name for a link we know: exact link first, then scheme.
+    /// Shortcut links only match exactly, since they all share one scheme.
+    private static func originalName(forURL url: String) -> String? {
+        if let exact = PhoneApps.list.first(where: { $0.url == url }) { return exact.name }
+        guard let target = Self.scheme(of: url), target != "shortcuts" else { return nil }
+        if let p = PhoneApps.list.first(where: { Self.scheme(of: $0.url) == target }) { return p.name }
+        if let k = KnownApps.detectable.first(where: { $0.scheme == target }) { return k.name }
+        if let s = AppList.starter.first(where: { Self.scheme(of: $0.url) == target }) { return s.name }
+        return nil
+    }
+
+    /// Home-screen-only name; typing the original name (or nothing) clears it.
+    func setHomeName(_ id: UUID, to name: String) {
+        guard let i = apps.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        apps[i].homeName = (trimmed.isEmpty || trimmed == apps[i].name) ? nil : trimmed
     }
 
     func setHidden(_ id: UUID, _ hidden: Bool) {

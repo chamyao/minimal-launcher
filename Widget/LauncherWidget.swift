@@ -41,7 +41,7 @@ struct LauncherWidgetView: View {
         VStack(alignment: .leading, spacing: family == .systemLarge ? 14 : 6) {
             ForEach(entry.apps.prefix(limit)) { app in
                 Link(destination: AppList.widgetURL(for: app)) {
-                    Text(app.name)
+                    Text(app.homeLabel)
                         .font(.system(size: 22, weight: .light))
                         .foregroundStyle(.white)
                         .lineLimit(1)

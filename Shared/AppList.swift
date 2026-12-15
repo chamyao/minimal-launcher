@@ -9,13 +9,19 @@ struct LaunchApp: Codable, Identifiable, Hashable {
     var hidden = false
     /// Added by auto-detect (removed again if the app is uninstalled).
     var auto = false
+    /// Name shown on the home screen and widget only; the drawer keeps `name`.
+    var homeName: String?
 
-    init(id: UUID = UUID(), name: String, url: String, hidden: Bool = false, auto: Bool = false) {
+    /// What the home screen and widget show.
+    var homeLabel: String { homeName ?? name }
+
+    init(id: UUID = UUID(), name: String, url: String, hidden: Bool = false, auto: Bool = false, homeName: String? = nil) {
         self.id = id
         self.name = name
         self.url = url
         self.hidden = hidden
         self.auto = auto
+        self.homeName = homeName
     }
 
     // Tolerate lists saved by older versions (no "hidden" key).
@@ -26,6 +32,7 @@ struct LaunchApp: Codable, Identifiable, Hashable {
         url = try c.decode(String.self, forKey: .url)
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
         auto = try c.decodeIfPresent(Bool.self, forKey: .auto) ?? false
+        homeName = try c.decodeIfPresent(String.self, forKey: .homeName)
     }
 }
 
@@ -58,6 +65,8 @@ struct LauncherSettings: Codable, Equatable {
     var ignoredSchemes: [String] = []
     /// Last PhoneApps.version merged into the list.
     var phoneAppsVersion = 0
+    /// Earlier home-screen renames moved into homeName (original names restored).
+    var homeNamesMigrated = false
 }
 
 /// Storage shared with the widget through the App Group.

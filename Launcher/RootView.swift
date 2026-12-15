@@ -103,7 +103,7 @@ struct RootView: View {
 
             VStack(alignment: hAlign, spacing: s.textSize * 0.8) {
                 ForEach(Array(model.homeApps.enumerated()), id: \.offset) { i, app in
-                    Text(app.name)
+                    Text(app.homeLabel)
                         .font(appFont)
                         .foregroundColor(fg)
                         .contentShape(Rectangle())
@@ -181,7 +181,7 @@ struct RootView: View {
                     // Olauncher: while choosing a home app, typing offers RENAME.
                     if case .homeSlot(let i)? = picking, !q.isEmpty, i < model.homeApps.count {
                         Button {
-                            model.rename(model.homeApps[i].id, to: q)
+                            model.setHomeName(model.homeApps[i].id, to: q)
                             closeDrawer()
                         } label: {
                             Text("RENAME to “\(q)”").font(appFont).foregroundColor(.gray)
@@ -283,7 +283,7 @@ struct RootView: View {
         // even if the new name matches another app's name.
         let q = model.query.trimmingCharacters(in: .whitespaces)
         if case .homeSlot(let i)? = picking, !q.isEmpty, i < model.homeApps.count {
-            model.rename(model.homeApps[i].id, to: q)
+            model.setHomeName(model.homeApps[i].id, to: q)
             closeDrawer()
             return
         }
