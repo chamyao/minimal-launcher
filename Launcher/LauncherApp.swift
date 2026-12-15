@@ -32,6 +32,36 @@ final class LauncherModel: ObservableObject {
     /// Bumped on every launch so the UI can return to the home screen.
     @Published var launchCount = 0
 
+    init() {
+        importPhoneAppsIfNeeded()
+    }
+
+    /// Adds the apps from PhoneApps once per list version, skipping any
+    /// already present by name or link. Existing entries are untouched.
+    private func importPhoneAppsIfNeeded() {
+        guard settings.phoneAppsVersion < PhoneApps.version else { return }
+        var updated = apps
+        var names = Set(updated.map { $0.name.lowercased() })
+        // Shortcut links all share the "shortcuts" scheme, so don't dedupe on it.
+        var schemes = Set(updated.compactMap { Self.scheme(of: $0.url) })
+        schemes.remove("shortcuts")
+        for (name, url) in PhoneApps.list {
+            let key = name.lowercased()
+            if names.contains(key) { continue }
+            if let s = Self.scheme(of: url), s != "shortcuts", schemes.contains(s) { continue }
+            updated.append(LaunchApp(name: name, url: url))
+            names.insert(key)
+            if let s = Self.scheme(of: url), s != "shortcuts" { schemes.insert(s) }
+        }
+        var newSettings = settings
+        newSettings.phoneAppsVersion = PhoneApps.version
+        // Observers don't run during init, so save explicitly.
+        apps = updated
+        settings = newSettings
+        AppList.save(updated)
+        AppList.saveSettings(newSettings)
+    }
+
     var visibleApps: [LaunchApp] { apps.filter { !$0.hidden } }
     var hiddenApps: [LaunchApp] { apps.filter { $0.hidden } }
     var homeApps: [LaunchApp] { AppList.homeApps(apps, settings) }

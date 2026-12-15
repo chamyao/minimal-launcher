@@ -56,6 +56,8 @@ struct LauncherSettings: Codable, Equatable {
     var autoDetect = true
     /// Detected apps the user removed; never re-added automatically.
     var ignoredSchemes: [String] = []
+    /// Last PhoneApps.version merged into the list.
+    var phoneAppsVersion = 0
 }
 
 /// Storage shared with the widget through the App Group.
