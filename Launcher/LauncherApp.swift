@@ -118,7 +118,37 @@ final class LauncherModel: ObservableObject {
     }
 
     func remove(_ id: UUID) {
+        if let app = app(id), let scheme = Self.scheme(of: app.url),
+           KnownApps.detectable.contains(where: { $0.scheme == scheme }),
+           !settings.ignoredSchemes.contains(scheme) {
+            settings.ignoredSchemes.append(scheme)
+        }
         apps.removeAll { $0.id == id }
+    }
+
+    // MARK: Auto-detect
+
+    private static func scheme(of url: String) -> String? {
+        URL(string: url)?.scheme?.lowercased()
+    }
+
+    /// Adds newly installed known apps and drops auto-added ones that were
+    /// uninstalled. Runs whenever the launcher comes to the foreground.
+    func syncInstalledApps() {
+        guard settings.autoDetect else { return }
+        var updated = apps
+        let ignored = Set(settings.ignoredSchemes)
+        for (name, scheme) in KnownApps.detectable {
+            guard let url = URL(string: "\(scheme)://") else { continue }
+            let installed = UIApplication.shared.canOpenURL(url)
+            let existing = updated.firstIndex { Self.scheme(of: $0.url) == scheme }
+            if installed, existing == nil, !ignored.contains(scheme) {
+                updated.append(LaunchApp(name: name, url: "\(scheme)://", auto: true))
+            } else if !installed, let i = existing, updated[i].auto {
+                updated.remove(at: i)
+            }
+        }
+        if updated != apps { apps = updated }
     }
 
     func assign(_ app: LaunchApp, to target: PickTarget) {

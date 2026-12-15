@@ -7,12 +7,15 @@ struct LaunchApp: Codable, Identifiable, Hashable {
     var name: String
     var url: String
     var hidden = false
+    /// Added by auto-detect (removed again if the app is uninstalled).
+    var auto = false
 
-    init(id: UUID = UUID(), name: String, url: String, hidden: Bool = false) {
+    init(id: UUID = UUID(), name: String, url: String, hidden: Bool = false, auto: Bool = false) {
         self.id = id
         self.name = name
         self.url = url
         self.hidden = hidden
+        self.auto = auto
     }
 
     // Tolerate lists saved by older versions (no "hidden" key).
@@ -22,6 +25,7 @@ struct LaunchApp: Codable, Identifiable, Hashable {
         name = try c.decode(String.self, forKey: .name)
         url = try c.decode(String.self, forKey: .url)
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
+        auto = try c.decodeIfPresent(Bool.self, forKey: .auto) ?? false
     }
 }
 
@@ -49,6 +53,9 @@ struct LauncherSettings: Codable, Equatable {
     var clockAppID: UUID?
     var dateAppID: UUID?
     var seenTip = false
+    var autoDetect = true
+    /// Detected apps the user removed; never re-added automatically.
+    var ignoredSchemes: [String] = []
 }
 
 /// Storage shared with the widget through the App Group.
@@ -154,7 +161,7 @@ enum AppList {
         "gmail": "googlegmail://",
         "google maps": "comgooglemaps://",
         "chrome": "googlechrome://",
-        "google": "googleapp://",
+        "google": "google://",
         "x": "twitter://",
     ]
 

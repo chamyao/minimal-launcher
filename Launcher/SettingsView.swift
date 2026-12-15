@@ -55,9 +55,21 @@ struct SettingsView: View {
                     Text("Long press the clock or date on the home screen to choose which app they open.")
                 }
 
-                Section("Apps") {
+                Section {
+                    Toggle("Detect installed apps", isOn: $model.settings.autoDetect)
+                        .onChange(of: model.settings.autoDetect) { model.syncInstalledApps() }
+                    if !model.settings.ignoredSchemes.isEmpty {
+                        Button("Re-allow \(model.settings.ignoredSchemes.count) removed app(s)") {
+                            model.settings.ignoredSchemes = []
+                            model.syncInstalledApps()
+                        }
+                    }
                     NavigationLink("App list and links") { EditView() }
                     NavigationLink("Hidden apps (\(model.hiddenApps.count))") { HiddenAppsView() }
+                } header: {
+                    Text("Apps")
+                } footer: {
+                    Text("iOS doesn't let apps list what's installed, so the launcher checks for \(KnownApps.detectable.count) common apps each time it opens. Add anything else by name in the app list.")
                 }
 
                 Section("Tips") {

@@ -24,6 +24,57 @@ targets:
         CFBundleDisplayName: Launcher
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        LSApplicationQueriesSchemes:
+          - instagram
+          - whatsapp
+          - youtube
+          - spotify
+          - fb
+          - fb-messenger
+          - twitter
+          - snssdk1233
+          - snapchat
+          - discord
+          - reddit
+          - tg
+          - sgnl
+          - slack
+          - zoomus
+          - msteams
+          - ms-outlook
+          - googlegmail
+          - comgooglemaps
+          - googlechrome
+          - google
+          - googledrive
+          - googlecalendar
+          - googlephotos
+          - youtubemusic
+          - nflx
+          - uber
+          - lyft
+          - venmo
+          - squarecash
+          - paypal
+          - com.amazon.mobile.shopping
+          - doordash
+          - ubereats
+          - airbnb
+          - linkedin
+          - pinterest
+          - barcelona
+          - notion
+          - duolingo
+          - shazam
+          - waze
+          - twitch
+          - weixin
+          - line
+          - obsidian
+          - todoist
+          - strava
+          - yelp
+          - citymapper
         CFBundleURLTypes:
           - CFBundleURLName: com.chamyao.launcher
             CFBundleURLSchemes: [minimallauncher]
