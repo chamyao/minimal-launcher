@@ -93,7 +93,6 @@ final class Store: ObservableObject {
     let problems: [Problem]
     @Published var viewIndex: Int { didSet { save() } }
     @Published var submitIndex: Int { didSet { save() } }
-    @Published var solved: Set<String> { didSet { save() } }
     /// Correct variations finished, as "<id>#<line index>".
     @Published var done: Set<String> { didSet { save() } }
 
@@ -109,18 +108,20 @@ final class Store: ObservableObject {
         let last = max(0, problems.count - 1)
         viewIndex = min(max(0, d.integer(forKey: "viewIndex")), last)
         submitIndex = min(max(0, d.integer(forKey: "submitIndex")), last)
-        solved = Set(d.stringArray(forKey: "solved") ?? [])
         done = Set(d.stringArray(forKey: "done") ?? [])
     }
 
     func isDone(_ p: Problem, _ line: Int) -> Bool { done.contains("\(p.id)#\(line)") }
     func markDone(_ p: Problem, _ line: Int) { done.insert("\(p.id)#\(line)") }
 
+    /// Solved only when every correct variation has been played through.
+    func isSolved(_ p: Problem) -> Bool { p.correctLines.allSatisfy { isDone(p, $0) } }
+    var solvedIDs: Set<String> { Set(problems.filter(isSolved).map(\.id)) }
+
     private func save() {
         let d = UserDefaults.standard
         d.set(viewIndex, forKey: "viewIndex")
         d.set(submitIndex, forKey: "submitIndex")
-        d.set(Array(solved), forKey: "solved")
         d.set(Array(done), forKey: "done")
     }
 }
@@ -273,7 +274,7 @@ struct SubmitView: View {
         .navigationTitle("Submit")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $picking) {
-            ProblemPicker(selection: $store.submitIndex, solved: store.solved,
+            ProblemPicker(selection: $store.submitIndex, solved: store.solvedIDs,
                           ids: store.problems.map(\.id))
                 .presentationDetents([.medium, .large])
         }
@@ -286,7 +287,7 @@ struct SubmitPage: View {
     @EnvironmentObject var store: Store
     let problem: Problem
 
-    enum Status { case playing, correct, wrong, answer }
+    enum Status { case playing, correct, solved, wrong, answer }
     @State private var pos: Position
     @State private var played: [String] = []
     @State private var pending: Point?
@@ -315,10 +316,6 @@ struct SubmitPage: View {
         if pos[p] == 0 { pending = p }
     }
 
-    private var untried: Bool {
-        problem.correctLines.contains { !store.isDone(problem, $0) }
-    }
-
     @ViewBuilder private var controls: some View {
         switch status {
         case .playing:
@@ -332,11 +329,11 @@ struct SubmitPage: View {
             .disabled(pending == nil || busy)
             .opacity(pending == nil || busy ? 0.35 : 1)
         case .correct:
+            // One variation done; the next one starts by itself.
             Text("Correct").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.good)
-            HStack(spacing: 12) {
-                if untried { outline("Another variation", action: reset) }
-                outline("Next problem", action: next)
-            }
+        case .solved:
+            Text("Solved").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.good)
+            outline("Next problem", action: next)
         case .wrong:
             Text("Wrong").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.bad)
             HStack(spacing: 12) {
@@ -406,8 +403,16 @@ struct SubmitPage: View {
         if !wins.isEmpty {
             // This line, and any longer correct line that only extends it, are covered.
             for i in problem.correctLines where problem.lines[i].m.starts(with: played) { store.markDone(problem, i) }
-            store.solved.insert(problem.id)
-            status = .correct
+            if store.isSolved(problem) {
+                status = .solved
+            } else {
+                status = .correct
+                let t = token
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
+                    guard t == token, status == .correct else { return }
+                    reset()
+                }
+            }
             return true
         }
         if !continuing { status = .wrong; return true }   // a refuted line ran out
