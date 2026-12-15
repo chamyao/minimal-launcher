@@ -134,6 +134,18 @@ final class LauncherModel: ObservableObject {
 
     /// Adds newly installed known apps and drops auto-added ones that were
     /// uninstalled. Runs whenever the launcher comes to the foreground.
+    private var lastSync = Date.distantPast
+
+    /// Deferred until after the screen draws, and at most every 30 seconds.
+    func syncInstalledAppsSoon(force: Bool = false) {
+        guard force || Date().timeIntervalSince(lastSync) > 30 else { return }
+        lastSync = Date()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            syncInstalledApps()
+        }
+    }
+
     func syncInstalledApps() {
         guard settings.autoDetect else { return }
         var updated = apps

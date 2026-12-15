@@ -66,14 +66,14 @@ struct RootView: View {
         .preferredColorScheme(s.theme == .system ? nil : (isDark ? .dark : .light))
         .onChange(of: model.query) { queryChanged() }
         .onChange(of: phase) {
-            if phase == .active { model.syncInstalledApps() }
+            if phase == .active { model.syncInstalledAppsSoon() }
             if phase == .active && !showSettings && renaming == nil && !screenshotMode {
                 closeDrawer(animated: false)
             }
         }
         .onChange(of: model.launchCount) { closeDrawer(animated: false) }
         .onAppear {
-            model.syncInstalledApps()
+            model.syncInstalledAppsSoon(force: true)
             applyScreenshotArgs()
         }
         .sheet(isPresented: $showSettings) {
