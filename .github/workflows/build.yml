@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # macos-latest kept failing to get a machine (queued 15 min, then cancelled)
+    runs-on: macos-15
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
