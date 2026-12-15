@@ -279,6 +279,14 @@ struct RootView: View {
     }
 
     private func submit() {
+        // Choosing a home app: Return does what the top row says, RENAME,
+        // even if the new name matches another app's name.
+        let q = model.query.trimmingCharacters(in: .whitespaces)
+        if case .homeSlot(let i)? = picking, !q.isEmpty, i < model.homeApps.count {
+            model.rename(model.homeApps[i].id, to: q)
+            closeDrawer()
+            return
+        }
         if let first = model.matches.first { choose(first) }
         else if picking == nil { model.searchWeb() }
     }
