@@ -22,6 +22,8 @@ targets:
       path: Launcher/Info.plist
       properties:
         CFBundleDisplayName: Launcher
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         LSApplicationQueriesSchemes:
@@ -95,6 +97,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Launcher
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
