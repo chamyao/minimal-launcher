@@ -31,8 +31,13 @@ enum AppList {
 
     static func load() -> [LaunchApp] {
         guard let data = defaults.data(forKey: key),
-              let apps = try? JSONDecoder().decode([LaunchApp].self, from: data)
+              var apps = try? JSONDecoder().decode([LaunchApp].self, from: data)
         else { return starter }
+        // Fix links saved by older versions' guesses.
+        let stale: Set<String> = ["phone://", "facetime://", "camera://"]
+        for i in apps.indices where stale.contains(apps[i].url.lowercased()) {
+            apps[i].url = guessURL(for: apps[i].name)
+        }
         return apps
     }
 
@@ -52,7 +57,7 @@ enum AppList {
         "notes": "mobilenotes://",
         "photos": "photos-redirect://",
         "app store": "itms-apps://",
-        "facetime": "facetime://",
+        "phone": "mobilephone://",
         "reminders": "x-apple-reminderkit://",
         "books": "ibooks://",
         "wallet": "shoebox://",
@@ -63,10 +68,15 @@ enum AppList {
         "x": "twitter://",
     ]
 
+    /// Apps with no usable link; they always open through a Shortcut.
+    private static let shortcutOnly: Set<String> = ["facetime", "camera"]
+
     /// Best guess at an app's link: a known exception, else "<name>://"
     /// (lowercased, letters and digits only), e.g. "WhatsApp" -> "whatsapp://".
     static func guessURL(for name: String) -> String {
         let key = name.lowercased().trimmingCharacters(in: .whitespaces)
+        // No working link: go straight to the "Open <name>" Shortcut.
+        if shortcutOnly.contains(key) { return shortcutURL(for: name) }
         if let known = knownLinks[key] { return known }
         let scheme = key.filter { $0.isLetter || $0.isNumber }
         return "\(scheme)://"
