@@ -9,6 +9,8 @@ struct SearchView: View {
     @State private var drawerOpen = false
     @State private var drag: CGFloat = 0
     @State private var editing = false
+    @State private var listAtTop = true
+    @State private var pullStartedAtTop: Bool?
 
     /// How many apps the home screen shows (the top of the list in edit).
     private let homeCount = 8
@@ -34,7 +36,7 @@ struct SearchView: View {
                     .onEnded { v in
                         let dy = v.predictedEndTranslation.height
                         if !drawerOpen && dy < -120 { openDrawer() }
-                        else if drawerOpen && dy > 160 { closeDrawer() }
+                        else if drawerOpen && dy > 100 { closeDrawer() }
                         withAnimation(.spring(duration: 0.3)) { drag = 0 }
                     }
             )
@@ -115,8 +117,28 @@ struct SearchView: View {
                     }
                 }
                 .padding(28)
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: ListTopKey.self,
+                                           value: g.frame(in: .named("drawerList")).minY)
+                })
             }
+            .coordinateSpace(name: "drawerList")
+            .onPreferenceChange(ListTopKey.self) { listAtTop = $0 >= -2 }
             .scrollDismissesKeyboard(.never)
+            // Swipe down on the list (when it's scrolled to the top) goes back home.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 20)
+                    .onChanged { _ in
+                        if pullStartedAtTop == nil { pullStartedAtTop = listAtTop }
+                    }
+                    .onEnded { v in
+                        let down = v.translation.height
+                        if pullStartedAtTop == true, down > 80, down > abs(v.translation.width) {
+                            closeDrawer()
+                        }
+                        pullStartedAtTop = nil
+                    }
+            )
 
             HStack {
                 Spacer()
@@ -172,4 +194,9 @@ struct SearchView: View {
             }
         }
     }
+}
+
+private struct ListTopKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
