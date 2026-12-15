@@ -105,3 +105,24 @@ targets:
       path: Widget/Widget.entitlements
       properties:
         com.apple.security.application-groups: [group.com.chamyao.launcher]
+  Tsumego:
+    type: application
+    scheme: {}
+    platform: iOS
+    sources: [Tsumego]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.tsumego
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Tsumego/Info.plist
+      properties:
+        CFBundleDisplayName: Tsumego
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.chamyao.tsumego
+            CFBundleURLSchemes: [maedatsumego]

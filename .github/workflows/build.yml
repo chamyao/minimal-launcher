@@ -47,6 +47,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION=1.0.${{ github.run_number }} \
             CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          xcodebuild build \
+            -project MinimalLauncher.xcodeproj \
+            -scheme Tsumego \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0.${{ github.run_number }} \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}
 
       - name: Embed entitlements and package IPA
         run: |
@@ -57,6 +67,12 @@ jobs:
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry Launcher.ipa Payload
+          # Tsumego: no entitlements, ad-hoc signed the same way
+          TS=build/Build/Products/Release-iphoneos/Tsumego.app
+          codesign -f -s - "$TS"
+          rm -rf Payload && mkdir Payload
+          cp -R "$TS" Payload/
+          zip -qry Tsumego.ipa Payload
 
       - name: Write SideStore source
         run: |
@@ -84,6 +100,21 @@ jobs:
                 "size": os.path.getsize("Launcher.ipa"),
                 "minOSVersion": "17.0"
               }]
+            }, {
+              "name": "Tsumego",
+              "bundleIdentifier": "com.chamyao.tsumego",
+              "developerName": "chamyao",
+              "localizedDescription": "Maeda tsumego.",
+              "iconURL": "https://raw.githubusercontent.com/chamyao/minimal-launcher/main/Tsumego/Assets.xcassets/AppIcon.appiconset/icon.png",
+              "versions": [{
+                "version": f"1.0.{n}",
+                "buildVersion": n,
+                "date": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "localizedDescription": os.environ.get("COMMIT_MSG", "")[:300],
+                "downloadURL": f"https://{owner}.github.io/{name}/Tsumego.ipa",
+                "size": os.path.getsize("Tsumego.ipa"),
+                "minOSVersion": "17.0"
+              }]
             }]
           }
           json.dump(src, open("source.json", "w"), indent=2)
@@ -94,7 +125,7 @@ jobs:
       - name: Stage GitHub Pages site
         run: |
           mkdir site
-          cp Launcher.ipa source.json site/
+          cp Launcher.ipa Tsumego.ipa source.json site/
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -107,11 +138,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Launcher-ipa
-          path: Launcher.ipa
+          path: |
+            Launcher.ipa
+            Tsumego.ipa
 
       - name: Publish as the "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Launcher.ipa source.json --title "Latest build" --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
+          gh release create latest Launcher.ipa Tsumego.ipa source.json --title "Latest build" --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"

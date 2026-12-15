@@ -6,7 +6,7 @@ import Foundation
 /// "Open <name>", or the link can be fixed in the edit screen.
 enum PhoneApps {
     /// Bump when the list changes so the new entries get added once more.
-    static let version = 2
+    static let version = 3
 
     static let list: [(name: String, url: String)] = [
         ("Amazon", "com.amazon.mobile.shopping://"),
@@ -67,6 +67,7 @@ enum PhoneApps {
         ("Tips", "x-apple-tips://"),                 // guess
         ("Translate", "translate://"),               // guess
         ("TV", "videos://"),
+        ("Tsumego", "maedatsumego://"),
         ("Voice Memos", "voicememos://"),            // guess
         ("Wallet", "shoebox://"),
         ("Weather", "weather://"),

@@ -27,3 +27,13 @@ Olauncher-style launcher for iPhone (iOS 17+).
 - Widget: long-press the home screen → Edit → Add Widget → Launcher.
 - With a free account the app stops opening after 7 days; press Run in Xcode
   again (or use SideStore) to renew it.
+
+## Tsumego
+
+A second app in the same project: the 233 small Maeda tsumego (no side longer
+than 8 lines), each turned so the corner is top right. It opens on the problem
+viewer; answers are only entered under **Submit** (tap a point, then
+"Submit answer"), which checks Black's first move against the book's correct
+lines. Problem data: `Tsumego/maeda.json`, made from goban-trainer's
+`data/books/maeda-tsumego-part-*.json`. Every build publishes `Tsumego.ipa`
+next to `Launcher.ipa` and lists both in the SideStore source.
