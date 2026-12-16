@@ -9,6 +9,10 @@ struct LauncherCaptureIntent: CameraCaptureIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        .result()
+        #if CAMERA_APP
+        // Runs in the app when the camera button opens it while unlocked.
+        CameraKeepAlive.shared.run()
+        #endif
+        return .result()
     }
 }

@@ -105,7 +105,10 @@ jobs:
         run: |
           python3 - <<'PY'
           p = "project.yml"; s = open(p).read()
-          s = s.replace("      - Shared\n", "      - Shared\n      - Capture/LauncherCaptureIntent.swift\n", 1)
+          s = s.replace("      - Shared\n", "      - Shared\n      - Capture/LauncherCaptureIntent.swift\n      - Capture/CameraKeepAlive.swift\n", 1)
+          s = s.replace("        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher\n",
+                        "        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher\n"
+                        "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: CAMERA_APP\n", 1)
           s = s.replace("      - target: LauncherWidget\n", "      - target: LauncherWidget\n      - target: LauncherCapture\n", 1)
           # The widget extension also carries the capture intent and a control (iOS 18+).
           s = s.replace("    sources: [Widget, Shared]\n",
