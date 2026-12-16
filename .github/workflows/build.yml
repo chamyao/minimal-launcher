@@ -64,6 +64,8 @@ jobs:
           APP=build/Build/Products/Release-iphoneos/Launcher.app
           # Ad-hoc sign so SideStore can see the App Group entitlement; it re-signs with your Apple ID.
           codesign -f -s - --entitlements Widget/Widget.entitlements "$APP/PlugIns/LauncherWidget.appex"
+          for EXT in "$APP"/Extensions/*.appex; do [ -e "$EXT" ] && codesign -f -s - "$EXT"; done
+          ls "$APP/Extensions" || echo "no ExtensionKit extensions"
           codesign -f -s - --entitlements Launcher/Launcher.entitlements "$APP"
           mkdir Payload
           cp -R "$APP" Payload/
