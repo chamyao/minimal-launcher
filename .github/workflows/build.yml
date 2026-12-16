@@ -96,6 +96,45 @@ jobs:
           cp -R "$TS" Payload/
           zip -qry Tsumego.ipa Payload
 
+      - name: Build camera test IPA (Launcher-camera.ipa)
+        # Experimental: embeds the Camera Control extension with its ID already
+        # carrying the SideStore team suffix, since SideStore doesn't rename
+        # bundles in Extensions/. Not listed in the SideStore source.
+        if: steps.check.outputs.skip != 'true'
+        continue-on-error: true
+        run: |
+          TEAM=4SU65Q3GJU
+          python3 - "$TEAM" <<'PY'
+          import sys
+          team = sys.argv[1]; p = "project.yml"; s = open(p).read()
+          s = s.replace("      - Shared\n", "      - Shared\n      - Capture/LauncherCaptureIntent.swift\n", 1)
+          s = s.replace("      - target: LauncherWidget\n", "      - target: LauncherWidget\n      - target: LauncherCapture\n", 1)
+          s = s.replace("PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.capture",
+                        f"PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.{team}.capture")
+          open(p, "w").write(s)
+          PY
+          xcodegen generate
+          xcodebuild build \
+            -project MinimalLauncher.xcodeproj \
+            -scheme Launcher \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-cam \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0.${{ github.run_number }} \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          APP=build-cam/Build/Products/Release-iphoneos/Launcher.app
+          ls "$APP/Extensions"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Extensions/LauncherCapture.appex/Info.plist"
+          codesign -f -s - --entitlements Widget/Widget.entitlements "$APP/PlugIns/LauncherWidget.appex"
+          codesign -f -s - "$APP/Extensions/LauncherCapture.appex"
+          codesign -f -s - --entitlements Launcher/Launcher.entitlements "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Launcher-camera.ipa Payload
+          git checkout project.yml
+
       - name: Write SideStore source
         if: steps.check.outputs.skip != 'true'
         run: |
@@ -160,6 +199,7 @@ jobs:
         run: |
           mkdir site
           cp Launcher.ipa Tsumego.ipa source.json site/
+          [ -f Launcher-camera.ipa ] && cp Launcher-camera.ipa site/ || true
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.check.outputs.skip != 'true' && steps.check2.outputs.skip != 'true'
@@ -188,4 +228,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Launcher.ipa Tsumego.ipa source.json --title "Latest build" --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
+          EXTRA=$( [ -f Launcher-camera.ipa ] && echo Launcher-camera.ipa )
+          gh release create latest Launcher.ipa Tsumego.ipa source.json $EXTRA --title "Latest build" --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
