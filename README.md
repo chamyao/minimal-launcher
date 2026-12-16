@@ -31,7 +31,7 @@ Olauncher-style launcher for iPhone (iOS 17+).
 ## Tsumego
 
 A second app in the same project: the 233 small Maeda tsumego (no side longer
-than 8 lines), each turned so the corner is top right. It opens on the problem
+than 8 lines), each turned so the corner is bottom left. It opens on the problem
 viewer; answers are only entered under **Submit** (tap a point, then
 "Submit answer"), which checks Black's first move against the book's correct
 lines. Problem data: `Tsumego/maeda.json`, made from goban-trainer's

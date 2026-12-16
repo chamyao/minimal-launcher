@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Maeda tsumego: the small problems (no side longer than 8 lines), turned so
-// the corner sits top right and the shape runs portrait. Opens on the problem
+// the corner sits bottom left and the shape runs portrait. Opens on the problem
 // viewer; answering only happens in Submit.
 
 @main
