@@ -83,5 +83,8 @@ struct LauncherWidgetBundle: WidgetBundle {
     var body: some Widget {
         LauncherWidget()
         BlankWidget()
+        #if CAMERA_BUILD
+        LauncherCaptureControl()
+        #endif
     }
 }

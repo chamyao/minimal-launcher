@@ -107,6 +107,13 @@ jobs:
           p = "project.yml"; s = open(p).read()
           s = s.replace("      - Shared\n", "      - Shared\n      - Capture/LauncherCaptureIntent.swift\n", 1)
           s = s.replace("      - target: LauncherWidget\n", "      - target: LauncherWidget\n      - target: LauncherCapture\n", 1)
+          # The widget extension also carries the capture intent and a control (iOS 18+).
+          s = s.replace("    sources: [Widget, Shared]\n",
+                        "    deploymentTarget: \"18.0\"\n"
+                        "    sources: [Widget, Shared, Capture/LauncherCaptureIntent.swift, Capture/LauncherCaptureControl.swift]\n", 1)
+          s = s.replace("        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.widget\n",
+                        "        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.widget\n"
+                        "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: CAMERA_BUILD\n", 1)
           open(p, "w").write(s)
           PY
           xcodegen generate
