@@ -17,26 +17,44 @@ concurrency:
 
 jobs:
   build:
-    # macos-latest kept failing to get a machine (queued 15 min, then cancelled)
-    runs-on: macos-15
+    # The same build waits in several Mac pools at once; jobs here were often
+    # cancelled after 15 minutes without a machine. The first to finish
+    # publishes; the others see this commit already released and skip.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-14, macos-26]
+    runs-on: ${{ matrix.runner }}
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
+      - name: Skip if this commit is already published
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest --json body -q .body 2>/dev/null | grep -q "${GITHUB_SHA::7}"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Already published by another runner."
+          fi
+
       - name: Use the newest Xcode on the runner
+        if: steps.check.outputs.skip != 'true'
         run: |
           XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
       - name: Generate project
+        if: steps.check.outputs.skip != 'true'
         run: |
           brew install xcodegen
           xcodegen generate
 
       - name: Build (unsigned)
+        if: steps.check.outputs.skip != 'true'
         run: |
           xcodebuild build \
             -project MinimalLauncher.xcodeproj \
@@ -60,6 +78,7 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }}
 
       - name: Embed entitlements and package IPA
+        if: steps.check.outputs.skip != 'true'
         run: |
           APP=build/Build/Products/Release-iphoneos/Launcher.app
           # Ad-hoc sign so SideStore can see the App Group entitlement; it re-signs with your Apple ID.
@@ -78,6 +97,7 @@ jobs:
           zip -qry Tsumego.ipa Payload
 
       - name: Write SideStore source
+        if: steps.check.outputs.skip != 'true'
         run: |
           python3 - <<'PY'
           import json, os, datetime
@@ -125,27 +145,45 @@ jobs:
         env:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
 
+      - name: Check again that no other runner published first
+        id: check2
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest --json body -q .body 2>/dev/null | grep -q "${GITHUB_SHA::7}"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Already published by another runner."
+          fi
+
       - name: Stage GitHub Pages site
+        if: steps.check.outputs.skip != 'true' && steps.check2.outputs.skip != 'true'
         run: |
           mkdir site
           cp Launcher.ipa Tsumego.ipa source.json site/
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.check.outputs.skip != 'true' && steps.check2.outputs.skip != 'true'
         with:
           path: site
+          name: pages-${{ matrix.runner }}
 
       - name: Deploy to GitHub Pages
         id: pages
+        if: steps.check.outputs.skip != 'true' && steps.check2.outputs.skip != 'true'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-${{ matrix.runner }}
 
       - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.skip != 'true' && steps.check2.outputs.skip != 'true'
         with:
-          name: Launcher-ipa
+          name: ipa-${{ matrix.runner }}
           path: |
             Launcher.ipa
             Tsumego.ipa
 
       - name: Publish as the "latest" release
+        if: steps.check.outputs.skip != 'true' && steps.check2.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
