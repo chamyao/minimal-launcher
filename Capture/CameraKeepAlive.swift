@@ -47,7 +47,9 @@ final class CameraKeepAlive {
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
         view.isHidden = true
         window.addSubview(view)
-        view.addInteraction(AVCaptureEventInteraction { _ in })
+        if #available(iOS 17.2, *) {
+            view.addInteraction(AVCaptureEventInteraction { _ in })
+        }
         holder = view
     }
 

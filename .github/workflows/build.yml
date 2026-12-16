@@ -234,5 +234,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          EXTRA=$( [ -f Launcher-camera.ipa ] && echo Launcher-camera.ipa )
+          EXTRA=""
+          if [ -f Launcher-camera.ipa ]; then EXTRA=Launcher-camera.ipa; fi
           gh release create latest Launcher.ipa Tsumego.ipa source.json $EXTRA --title "Latest build" --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
