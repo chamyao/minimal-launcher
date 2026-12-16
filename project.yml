@@ -108,6 +108,7 @@ targets:
         CFBundleDisplayName: Launcher
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSCameraUsageDescription: Lets the Camera Control button open Launcher.
         EXAppExtensionAttributes:
           EXExtensionPointIdentifier: com.apple.securecapture
   LauncherWidget:
