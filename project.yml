@@ -16,7 +16,6 @@ targets:
     sources:
       - Launcher
       - Shared
-      - Capture/LauncherCaptureIntent.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher
@@ -89,9 +88,10 @@ targets:
         com.apple.security.application-groups: [group.com.chamyao.launcher]
     dependencies:
       - target: LauncherWidget
-      - target: LauncherCapture
   LauncherCapture:
     # Lock-screen camera extension: lets Camera Control launch Launcher.
+    # Not embedded: SideStore doesn't rename bundle IDs inside Extensions/,
+    # so including it makes the install fail with mismatched IDs.
     type: extensionkit-extension
     platform: iOS
     deploymentTarget: "18.0"
