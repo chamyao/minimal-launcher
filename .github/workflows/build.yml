@@ -97,20 +97,16 @@ jobs:
           zip -qry Tsumego.ipa Payload
 
       - name: Build camera test IPA (Launcher-camera.ipa)
-        # Experimental: embeds the Camera Control extension with its ID already
-        # carrying the SideStore team suffix, since SideStore doesn't rename
-        # bundles in Extensions/. Not listed in the SideStore source.
+        # Embeds the Camera Control extension, for installing with Sideloadly
+        # (SideStore skips Extensions/ and fails). Sideloadly adds the team
+        # suffix itself, so the extension keeps its plain ID.
         if: steps.check.outputs.skip != 'true'
         continue-on-error: true
         run: |
-          TEAM=4SU65Q3GJU
-          python3 - "$TEAM" <<'PY'
-          import sys
-          team = sys.argv[1]; p = "project.yml"; s = open(p).read()
+          python3 - <<'PY'
+          p = "project.yml"; s = open(p).read()
           s = s.replace("      - Shared\n", "      - Shared\n      - Capture/LauncherCaptureIntent.swift\n", 1)
           s = s.replace("      - target: LauncherWidget\n", "      - target: LauncherWidget\n      - target: LauncherCapture\n", 1)
-          s = s.replace("PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.capture",
-                        f"PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.{team}.capture")
           open(p, "w").write(s)
           PY
           xcodegen generate
