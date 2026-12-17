@@ -37,3 +37,16 @@ viewer; answers are only entered under **Submit** (tap a point, then
 lines. Problem data: `Tsumego/maeda.json`, made from goban-trainer's
 `data/books/maeda-tsumego-part-*.json`. Every build publishes `Tsumego.ipa`
 next to `Launcher.ipa` and lists both in the SideStore source.
+
+## Camera button (Launcher Cam)
+
+`LauncherCam` is a tiny stand-in camera app so the iPhone's Camera Control
+button can open Launcher. It carries the lock-screen capture extension and a
+Control Center control, and whenever it comes to the front it opens
+`minimallauncher://`.
+
+SideStore can't install apps with extensions under `Extensions/`, so install
+`https://chamyao.github.io/minimal-launcher/LauncherCam.ipa` with Sideloadly
+(it's not in the SideStore source). Open it once to allow camera access, then
+choose it under Settings → Camera → Camera Control → Launch Camera.
+Launcher itself stays in SideStore.

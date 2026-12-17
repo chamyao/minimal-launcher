@@ -1,6 +1,6 @@
 import AppIntents
 
-// Camera apps declare a capture intent, shared by the app and its extension.
+// Camera apps declare a capture intent, shared by Launcher Cam, its capture extension and its control.
 @available(iOS 18.0, *)
 struct LauncherCaptureIntent: CameraCaptureIntent {
     typealias AppContext = String
@@ -9,10 +9,7 @@ struct LauncherCaptureIntent: CameraCaptureIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        #if CAMERA_APP
-        // Runs in the app when the camera button opens it while unlocked.
-        CameraKeepAlive.shared.run()
-        #endif
-        return .result()
+        // The app itself hands off to Launcher as soon as it's in front.
+        .result()
     }
 }

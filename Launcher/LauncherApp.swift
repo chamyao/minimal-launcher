@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -11,19 +10,6 @@ struct LauncherApp: App {
             RootView()
                 .environmentObject(model)
                 .onOpenURL { model.handle($0) }
-                .task { await CameraAccess.requestIfCameraBuild() }
-        }
-    }
-}
-
-/// The camera button only works once the app has asked for camera access,
-/// so the build that carries the capture extension asks on first launch.
-enum CameraAccess {
-    static func requestIfCameraBuild() async {
-        let ext = Bundle.main.bundleURL.appendingPathComponent("Extensions/LauncherCapture.appex")
-        guard FileManager.default.fileExists(atPath: ext.path) else { return }
-        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
-            _ = await AVCaptureDevice.requestAccess(for: .video)
         }
     }
 }

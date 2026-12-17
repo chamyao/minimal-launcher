@@ -96,50 +96,28 @@ jobs:
           cp -R "$TS" Payload/
           zip -qry Tsumego.ipa Payload
 
-      - name: Build camera test IPA (Launcher-camera.ipa)
-        # Embeds the Camera Control extension, for installing with Sideloadly
-        # (SideStore skips Extensions/ and fails). Sideloadly adds the team
-        # suffix itself, so the extension keeps its plain ID.
+      - name: Build Launcher Cam (camera button app, for Sideloadly)
+        # Separate so a failure here never blocks Launcher or Tsumego.
         if: steps.check.outputs.skip != 'true'
         continue-on-error: true
         run: |
-          python3 - <<'PY'
-          p = "project.yml"; s = open(p).read()
-          s = s.replace("      - Shared\n", "      - Shared\n      - Capture/LauncherCaptureIntent.swift\n      - Capture/CameraKeepAlive.swift\n", 1)
-          s = s.replace("        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher\n",
-                        "        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher\n"
-                        "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: CAMERA_APP\n", 1)
-          s = s.replace("      - target: LauncherWidget\n", "      - target: LauncherWidget\n      - target: LauncherCapture\n", 1)
-          # The widget extension also carries the capture intent and a control (iOS 18+).
-          s = s.replace("    sources: [Widget, Shared]\n",
-                        "    deploymentTarget: \"18.0\"\n"
-                        "    sources: [Widget, Shared, Capture/LauncherCaptureIntent.swift, Capture/LauncherCaptureControl.swift]\n", 1)
-          s = s.replace("        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.widget\n",
-                        "        PRODUCT_BUNDLE_IDENTIFIER: com.chamyao.launcher.widget\n"
-                        "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: CAMERA_BUILD\n", 1)
-          open(p, "w").write(s)
-          PY
-          xcodegen generate
           xcodebuild build \
             -project MinimalLauncher.xcodeproj \
-            -scheme Launcher \
+            -scheme LauncherCam \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath build-cam \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION=1.0.${{ github.run_number }} \
             CURRENT_PROJECT_VERSION=${{ github.run_number }}
-          APP=build-cam/Build/Products/Release-iphoneos/Launcher.app
-          ls "$APP/Extensions"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Extensions/LauncherCapture.appex/Info.plist"
-          codesign -f -s - --entitlements Widget/Widget.entitlements "$APP/PlugIns/LauncherWidget.appex"
-          codesign -f -s - "$APP/Extensions/LauncherCapture.appex"
-          codesign -f -s - --entitlements Launcher/Launcher.entitlements "$APP"
+          CAM=build/Build/Products/Release-iphoneos/LauncherCam.app
+          codesign -f -s - "$CAM/Extensions/LauncherCamCapture.appex"
+          codesign -f -s - "$CAM/PlugIns/LauncherCamControl.appex"
+          codesign -f -s - "$CAM"
           rm -rf Payload && mkdir Payload
-          cp -R "$APP" Payload/
-          zip -qry Launcher-camera.ipa Payload
-          git checkout project.yml
+          cp -R "$CAM" Payload/
+          zip -qry LauncherCam.ipa Payload
 
       - name: Write SideStore source
         if: steps.check.outputs.skip != 'true'
@@ -205,7 +183,7 @@ jobs:
         run: |
           mkdir site
           cp Launcher.ipa Tsumego.ipa source.json site/
-          [ -f Launcher-camera.ipa ] && cp Launcher-camera.ipa site/ || true
+          if [ -f LauncherCam.ipa ]; then cp LauncherCam.ipa site/; fi
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.check.outputs.skip != 'true' && steps.check2.outputs.skip != 'true'
@@ -235,5 +213,5 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag || true
           EXTRA=""
-          if [ -f Launcher-camera.ipa ]; then EXTRA=Launcher-camera.ipa; fi
+          if [ -f LauncherCam.ipa ]; then EXTRA=LauncherCam.ipa; fi
           gh release create latest Launcher.ipa Tsumego.ipa source.json $EXTRA --title "Latest build" --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"

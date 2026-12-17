@@ -1,4 +1,3 @@
-#if CAMERA_BUILD
 import AppIntents
 import SwiftUI
 import WidgetKit
@@ -7,7 +6,7 @@ import WidgetKit
 /// for the capture intent in the app, the extension and a control widget.
 struct LauncherCaptureControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.chamyao.launcher.capture-control") {
+        StaticControlConfiguration(kind: "com.chamyao.launchercam.control") {
             ControlWidgetButton(action: LauncherCaptureIntent()) {
                 Label("Launcher", systemImage: "list.bullet")
             }
@@ -15,4 +14,3 @@ struct LauncherCaptureControl: ControlWidget {
         .displayName("Launcher")
     }
 }
-#endif
